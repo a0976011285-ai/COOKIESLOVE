@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>紅絲小閣｜千萬不要被碰到</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: #F4F1EA;
+      color: #2B2B2B;
+      font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+    }
+    #app {
+      position: relative;
+      width: 100%;
+      max-width: 430px;
+      height: 100dvh;
+      max-height: 850px;
+      background: #F4F1EA;
+      border-left: 1px solid rgba(138, 36, 36, 0.15);
+      border-right: 1px solid rgba(138, 36, 36, 0.15);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* HUD */
+    #hud {
+      position: absolute;
+      top: 20px;
+      left: 0;
+      width: 100%;
+      padding: 0 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    #hud.active { opacity: 1; }
+    .hud-label { font-size: 11px; letter-spacing: 2px; color: #8A2424; }
+    .hud-value { font-size: 22px; font-weight: 700; color: #2B2B2B; }
+
+    /* Overlay Screens */
+    .screen {
+      position: absolute;
+      inset: 0;
+      background: rgba(244, 241, 234, 0.94);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 36px 28px;
+      text-align: center;
+      transition: opacity 0.35s ease;
+    }
+    .screen.hidden { opacity: 0; pointer-events: none; }
+    .tag {
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: #8A2424;
+      border: 1px solid #8A2424;
+      padding: 4px 12px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-size: 32px;
+      letter-spacing: 6px;
+      margin-bottom: 12px;
+      color: #2B2B2B;
+    }
+    .subtitle {
+      font-size: 14px;
+      line-height: 1.9;
+      color: #555;
+      margin-bottom: 32px;
+      max-width: 290px;
+    }
+    .red-line {
+      width: 60px;
+      height: 1px;
+      background: #8A2424;
+      margin: 16px auto 24px;
+    }
+    button {
+      background: #8A2424;
+      color: #F4F1EA;
+      border: none;
+      padding: 14px 36px;
+      font-size: 15px;
+      letter-spacing: 3px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.2s;
+    }
+    button:active { transform: scale(0.96); }
+    button.secondary {
+      background: transparent;
+      color: #8A2424;
+      border: 1px solid #8A2424;
+      margin-top: 12px;
+      padding: 10px 28px;
+      font-size: 13px;
+    }
+    .result-score {
+      font-size: 48px;
+      font-weight: 700;
+      color: #8A2424;
+      margin: 6px 0;
+    }
+    .result-title {
+      font-size: 18px;
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+    }
+    .result-desc {
+      font-size: 13px;
+      color: #555;
+      line-height: 1.8;
+      margin-bottom: 24px;
+      max-width: 280px;
+    }
+    .footer-note {
+      position: absolute;
+      bottom: 22px;
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: #888;
+    }
+    #copy-toast {
+      position: fixed;
+      bottom: 40px;
+      background: #2B2B2B;
+      color: #F4F1EA;
+      padding: 8px 18px;
+      font-size: 12px;
+      letter-spacing: 1px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+    #copy-toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+      <div>
+        <div class="hud-label">距離維持時間</div>
+        <div class="hud-value" id="timeDisplay">0.0s</div>
+      </div>
+      <div style="text-align: right;">
+        <div class="hud-label">願望完整度</div>
+        <div class="hud-value" style="color: #8A2424;">100%</div>
+      </div>
+    </div>
+
+    <!-- 開始畫面 -->
+    <div id="startScreen" class="screen">
+      <div class="tag">PRE-PRODUCTION GAME</div>
+      <h1>紅絲小閣</h1>
+      <div class="red-line"></div>
+      <p class="subtitle">
+        你向校園傳說許願，換來了一張完美的臉。<br>
+        代價只有一個——<br>
+        <strong>絕對不能被喜歡的人碰到。</strong><br><br>
+        左右滑動紅點，躲開所有意外的觸碰。
+      </p>
+      <button id="startBtn">開始維持距離</button>
+      <div class="footer-note">畢業製作短片《紅絲小閣》前置企劃</div>
+    </div>
+
+    <!-- 結算畫面 -->
+    <div id="endScreen" class="screen hidden">
+      <div class="tag">願望已失效</div>
+      <div class="result-score" id="finalScore">0.0s</div>
+      <div class="result-title" id="finalTitle">一秒破功</div>
+      <div class="red-line"></div>
+      <p class="result-desc" id="finalDesc">你才剛走出教室，就不小心碰到了他的指尖。魔法當場解除。</p>
+      <button id="retryBtn">再許一次願</button>
+      <button id="shareBtn" class="secondary">複製戰績貼限動</button>
+      <div class="footer-note">追蹤 IG 看《紅絲小閣》如何收場</div>
+    </div>
+  </div>
+
+  <div id="copy-toast">已複製！快去貼到 IG 限動</div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const startScreen = document.getElementById('startScreen');
+    const endScreen = document.getElementById('endScreen');
+    const hud = document.getElementById('hud');
+    const timeDisplay = document.getElementById('timeDisplay');
+    const finalScoreEl = document.getElementById('finalScore');
+    const finalTitleEl = document.getElementById('finalTitle');
+    const finalDescEl = document.getElementById('finalDesc');
+    const toast = document.getElementById('copy-toast');
+
+    let width, height;
+    let gameRunning = false;
+    let startTime = 0;
+    let elapsed = 0;
+    let spawnTimer = 0;
+    let obstacles = [];
+    let particles = [];
+    let lastText = '';
+
+    const player = { x: 0, y: 0, r: 14, targetX: 0 };
+    const icons = ['✋', '❤️', '🥄', '✨', '💨'];
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      width = canvas.width = rect.width;
+      height = canvas.height = rect.height;
+      player.y = height * 0.78;
+      if (!gameRunning) {
+        player.x = width / 2;
+        player.targetX = width / 2;
+      }
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // 操控（手機觸控 + 電腦滑鼠）
+    function updateTarget(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      let x = clientX - rect.left;
+      player.targetX = Math.max(player.r + 12, Math.min(width - player.r - 12, x));
+    }
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      updateTarget(e.touches[0].clientX);
+    }, { passive: false });
+    canvas.addEventListener('touchstart', (e) => {
+      if (gameRunning) updateTarget(e.touches[0].clientX);
+    });
+    canvas.addEventListener('mousemove', (e) => {
+      if (gameRunning) updateTarget(e.clientX);
+    });
+
+    function startGame() {
+      obstacles = [];
+      particles = [];
+      elapsed = 0;
+      spawnTimer = 0;
+      startTime = performance.now();
+      player.x = width / 2;
+      player.targetX = width / 2;
+      gameRunning = true;
+      startScreen.classList.add('hidden');
+      endScreen.classList.add('hidden');
+      hud.classList.add('active');
+      requestAnimationFrame(loop);
+    }
+
+    function endGame() {
+      gameRunning = false;
+      hud.classList.remove('active');
+      const score = elapsed.toFixed(1);
+      finalScoreEl.textContent = `${score}s`;
+
+      let title = '';
+      let desc = '';
+      if (elapsed < 5) {
+        title = '破綻百出的潔癖';
+        desc = '你才剛想往後退，就被他不自覺的直球碰到了。魔法光速失效。';
+      } else if (elapsed < 12) {
+        title = '校園閃避練習生';
+        desc = '你假裝有潔癖的演技不錯，但只要他拿著熱湯走近，你還是會手足無措。';
+      } else if (elapsed < 22) {
+        title = '紅絲小閣高階守衛';
+        desc = '完美維持安全距離！連占卜社的陳子葳都忍不住替你的矜持鼓掌。';
+      } else {
+        title = '絕對領域大師';
+        desc = '太強了⋯⋯你的防禦心比紅絲小閣的結界還牢不可破！';
+      }
+      finalTitleEl.textContent = title;
+      finalDescEl.textContent = desc;
+      lastText = `我在《紅絲小閣》成功保持距離 ${score} 秒，獲得稱號「${title}」！\n只要被碰到願望就會消失，你也來試試看 👀`;
+      endScreen.classList.remove('hidden');
+    }
+
+    function spawnObstacle() {
+      const difficulty = 1 + Math.min(elapsed / 12, 2.2);
+      obstacles.push({
+        x: 28 + Math.random() * (width - 56),
+        y: -30,
+        r: 18 + Math.random() * 8,
+        speed: (180 + Math.random() * 90) * difficulty,
+        icon: icons[Math.floor(Math.random() * icons.length)],
+        sway: Math.random() * Math.PI * 2,
+        swayAmp: Math.random() * 1.4
+      });
+    }
+
+    function loop(now) {
+      if (!gameRunning) return;
+      const dt = 0.016;
+      elapsed = (now - startTime) / 1000;
+      timeDisplay.textContent = `${elapsed.toFixed(1)}s`;
+
+      // 平滑移動玩家
+      player.x += (player.targetX - player.x) * 0.22;
+
+      // 背景與淡淡紅線裝飾
+      ctx.fillStyle = '#F4F1EA';
+      ctx.fillRect(0, 0, width, height);
+
+      // 牽引玩家的垂直紅線（視覺隱喻）
+      ctx.strokeStyle = 'rgba(138, 36, 36, 0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(player.x, 0);
+      ctx.lineTo(player.x, player.y);
+      ctx.stroke();
+
+      // 畫玩家（防禦光圈 + 紅點）
+      ctx.strokeStyle = 'rgba(138, 36, 36, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.r + 10, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#8A2424';
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 生成障礙物
+      spawnTimer += dt;
+      const interval = Math.max(0.28, 0.72 - elapsed * 0.02);
+      if (spawnTimer >= interval) {
+        spawnObstacle();
+        spawnTimer = 0;
+      }
+
+      // 更新並畫障礙物
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const o = obstacles[i];
+        o.y += o.speed * dt;
+        o.sway += 0.06;
+        o.x += Math.sin(o.sway) * o.swayAmp;
+
+        ctx.font = `${o.r * 1.45}px serif`;
+        ctx.fillText(o.icon, o.x, o.y);
+
+        // 碰撞偵測
+        const dist = Math.hypot(player.x - o.x, player.y - o.y);
+        if (dist < player.r + o.r * 0.72) {
+          endGame();
+          return;
+        }
+        if (o.y > height + 40) {
+          obstacles.splice(i, 1);
+        }
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('retryBtn').addEventListener('click', startGame);
+    document.getElementById('shareBtn').addEventListener('click', () => {
+      navigator.clipboard?.writeText(lastText).then(() => {
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2000);
+      });
+    });
+  </script>
+</body>
+</html>
